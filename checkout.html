@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checkout — TopUpGaming</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo"><span class="logo-text">⚡ TopUpGaming</span></div>
+    </header>
+
+    <main class="container">
+        <section class="checkout-section">
+            <div id="gameBanner" class="game-banner">
+                <div class="banner-left">
+                    <h2 id="gameTitle">Checkout</h2>
+                    <p id="gameTag" class="muted">Top up cepat & aman</p>
+                </div>
+                <div class="banner-right">
+                    <div id="gameBadge" class="game-badge">G</div>
+                </div>
+            </div>
+
+            <div class="checkout-grid">
+                <div class="left">
+                    <h3>Pilih Paket</h3>
+                    <div id="packages" class="packages-grid">
+                        <!-- paket akan di-render di sini -->
+                    </div>
+                </div>
+
+                <aside class="right">
+                    <div id="productSummary" class="summary-card">
+                        <h4 id="summaryGame">Game</h4>
+                        <div id="summaryPackage" class="muted">Paket</div>
+                        <div id="summaryPrice" class="price large">Rp 0</div>
+                    </div>
+
+                    <form id="checkoutForm" class="form-card">
+                        <input type="hidden" name="game" id="gameInput" value="">
+                        <input type="hidden" name="product_name" id="productInput" value="">
+                        <input type="hidden" name="price" id="priceInput" value="">
+
+                        <div class="mb-2">
+                            <label for="playerId">ID Pemain / UID</label>
+                            <input id="playerId" name="player_id" type="text" required class="form-control">
+                        </div>
+
+                        <div class="mb-2">
+                            <label for="method">Metode Pembayaran</label>
+                            <select id="method" name="method" class="form-control">
+                                <option value="gopay">GoPay</option>
+                                <option value="bank">Transfer Bank</option>
+                                <option value="ovo">OVO</option>
+                            </select>
+                        </div>
+
+                        <div class="mt-3">
+                            <button id="payBtn" class="btn btn-primary w-100">Bayar — Rp <span id="priceText">0</span></button>
+                        </div>
+                    </form>
+
+                    <div id="orderResult" style="display:none; margin-top:16px;" class="alert alert-success">
+                        <h4>Pesanan diterima!</h4>
+                        <div id="orderDetails"></div>
+                        <a href="index.html" class="btn btn-sm">Kembali</a>
+                    </div>
+                </aside>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Default base package price per game (used to create small/medium/large packages)
+        const DEFAULTS = {
+            'Mobile Legends': { base: 12000 },
+            'Free Fire': { base: 15000 },
+            'Genshin Impact': { base: 20000 },
+            'Honor of Kings': { base: 10000 },
+            'PUBG Mobile': { base: 14000 },
+            'Call of Duty Mobile': { base: 16000 }
+        };
+
+        const BANNER_MAP = {
+            'Mobile Legends': 'ml',
+            'Free Fire': 'ff',
+            'Genshin Impact': 'gi',
+            'Honor of Kings': 'aok',
+            'PUBG Mobile': 'pubg',
+            'Call of Duty Mobile': 'cod'
+        };
+
+        function readQuery(){
+            const params = new URLSearchParams(window.location.search);
+            return { game: params.get('game') ? decodeURIComponent(params.get('game')) : null };
+        }
+
+        function formatIDR(n){
+            return new Intl.NumberFormat('id-ID').format(n || 0);
+        }
+
+        function makePackages(base){
+            // small / medium / large
+            return [
+                { id: 'small', name: 'Paket Kecil', price: base },
+                { id: 'medium', name: 'Paket Sedang', price: Math.round(base * 1.6) },
+                { id: 'large', name: 'Paket Besar', price: Math.round(base * 3) }
+            ];
+        }
+
+        function renderPackages(gameName, base){
+            const packagesEl = document.getElementById('packages');
+            packagesEl.innerHTML = '';
+            const pkgs = makePackages(base);
+            pkgs.forEach((p, i) => {
+                const el = document.createElement('div');
+                el.className = 'package-card' + (i===0? ' active':'');
+                el.dataset.name = p.name;
+                el.dataset.price = p.price;
+                el.innerHTML = `
+                    <div class="pkg-name">${p.name}</div>
+                    <div class="pkg-desc">${gameName} — cepat otomatis</div>
+                    <div class="pkg-price">Rp ${formatIDR(p.price)}</div>
+                `;
+                el.addEventListener('click', () => selectPackage(el));
+                packagesEl.appendChild(el);
+            });
+
+            // select first by default
+            const first = packagesEl.querySelector('.package-card');
+            if(first) selectPackage(first, true);
+        }
+
+        function selectPackage(el, silent=false){
+            document.querySelectorAll('.package-card').forEach(c=>c.classList.remove('active'));
+            el.classList.add('active');
+            const name = el.dataset.name;
+            const price = Number(el.dataset.price);
+
+            document.getElementById('productInput').value = name;
+            document.getElementById('priceInput').value = price;
+            document.getElementById('priceText').textContent = formatIDR(price);
+            document.getElementById('summaryPackage').textContent = name;
+            document.getElementById('summaryPrice').textContent = 'Rp ' + formatIDR(price);
+
+            if(!silent){
+                // subtle pulse or visual feedback could be added
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const q = readQuery();
+            const gameName = q.game || 'Umum';
+
+            // DOM refs
+            const gameTitle = document.getElementById('gameTitle');
+            const gameBadge = document.getElementById('gameBadge');
+            const gameBanner = document.getElementById('gameBanner');
+            const gameInput = document.getElementById('gameInput');
+
+            gameTitle.textContent = 'Checkout — ' + gameName;
+            gameInput.value = gameName;
+
+            // banner style
+            const cls = BANNER_MAP[gameName];
+            if(cls) gameBanner.classList.add(cls);
+            // badge initials
+            gameBadge.textContent = gameName.split(' ').slice(0,2).map(w=>w[0]).join('');
+
+            // prepare packages
+            const def = DEFAULTS[gameName];
+            const base = def ? def.base : 10000;
+            document.getElementById('summaryGame').textContent = gameName;
+            renderPackages(gameName, base);
+
+            document.getElementById('checkoutForm').addEventListener('submit', function(e){
+                e.preventDefault();
+                const playerId = document.getElementById('playerId').value.trim();
+                if(!playerId){ alert('Masukkan ID pemain terlebih dahulu.'); return; }
+
+                const order = {
+                    game: document.getElementById('gameInput').value,
+                    product_name: document.getElementById('productInput').value,
+                    price: document.getElementById('priceInput').value,
+                    player_id: playerId,
+                    method: document.getElementById('method').value
+                };
+
+                // show confirmation
+                document.getElementById('orderResult').style.display = '';
+                const details = document.getElementById('orderDetails');
+                details.innerHTML = `
+                    <ul>
+                        <li>Game: ${order.game}</li>
+                        <li>Paket: ${order.product_name}</li>
+                        <li>ID Pemain: ${order.player_id}</li>
+                        <li>Metode: ${order.method}</li>
+                        <li>Total: Rp ${formatIDR(order.price)}</li>
+                    </ul>
+                `;
+
+                document.getElementById('checkoutForm').style.display = 'none';
+                document.getElementById('productSummary').style.display = 'none';
+            });
+        });
+    </script>
+</body>
+</html>
